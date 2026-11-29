@@ -889,6 +889,54 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
         XCTAssertEqual(proceeds.decision, .ShouldProceed)
     }
 
+    // A cleartext request that proceeds after BAD_URL goes out exactly as the app wrote it: no token or trace
+    // header, no secure string and no signature. An https failure on the same host keeps them, as the control shows.
+    func testCleartextRequestThatProceedsAfterBadURLIsTheAppsRequest() throws {
+        try reinitializeServiceWithTargetHost()
+        ApproovService.addSubstitutionHeader(header: "Api-Key", prefix: "Bearer ")
+        let signing = ApproovDefaultMessageSigning(decisions: ApproovAlwaysProceedMutator.ALWAYS_PROCEED)
+            .setDefaultFactory(ApproovDefaultMessageSigning.generateDefaultSignatureParametersFactory())
+        let mutators: [(String, ApproovServiceMutator, Bool)] = [
+            ("ALWAYS_PROCEED", ApproovAlwaysProceedMutator.ALWAYS_PROCEED, false),
+            ("ALWAYS_PROCEED with signing", signing, true)
+        ]
+        let http = targetURLString.replacingOccurrences(of: "https://", with: "http://") + "/cleartext"
+        for (name, mutator, signs) in mutators {
+            for useStatus in [false, true] {
+                let row = "\(name) useStatus=\(useStatus)"
+                ApproovService.setUseApproovStatusIfNoToken(shouldUse: useStatus)
+
+                let https = try wireRequest(appRequest(targetURLString + "/cleartext"), tokenStatus: "NO_APPROOV_SERVICE",
+                                            mutator: mutator)
+                XCTAssertNotNil(https.headers.first(name: "Approov-Token"), "control: \(row)")
+                XCTAssertEqual(https.headers.first(name: "Approov-TraceID"), "bad-url-trace", "control: \(row)")
+                XCTAssertEqual(https.headers.first(name: "Signature") != nil, signs, "control: \(row)")
+
+                let app = try appRequest(http)
+                let wire = try wireRequest(app, tokenStatus: "BAD_URL", mutator: mutator)
+                XCTAssertEqual(wire.url, app.url, row)
+                XCTAssertEqual(wire.method, app.method, row)
+                XCTAssertEqual(wire.headers, app.headers, row)
+                XCTAssertEqual(ApproovService.extractBodyData(from: wire.body), Data("payload".utf8), row)
+            }
+        }
+    }
+
+    private func appRequest(_ url: String) throws -> HTTPClient.Request {
+        return try HTTPClient.Request(url: url, method: .POST,
+                                      headers: HTTPHeaders([("Api-Key", "Bearer header-key"), ("Content-Type", "text/plain")]),
+                                      body: .string("payload"))
+    }
+
+    /// The request that ApproovHTTPClient sends for `app` when the token fetch returns `tokenStatus` with a trace ID.
+    private func wireRequest(_ app: HTTPClient.Request, tokenStatus: String,
+                             mutator: ApproovServiceMutator) throws -> HTTPClient.Request {
+        setDirective("""
+            { "operation": "fetchApproovToken", "response": { "status": "\(tokenStatus)", "traceID": "bad-url-trace" } }
+            """)
+        return try ApproovHTTPClient.approovUpdateRequest(request: app, mutator: mutator, substituteQuery: true)
+    }
+
     /// Runs async work from a synchronous test and returns its result, so that every assertion runs on the
     /// test thread. An async test that mixes blocking `wait()` calls with `await` lost recorded failures.
     private func blockingResult<T>(_ work: @escaping () async throws -> T) -> Result<T, Error> {
@@ -2225,7 +2273,9 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
                     } else {
                         XCTAssertEqual(response.decision, .ShouldProceed, row)
                         XCTAssertNil(response.error, row)
-                        XCTAssertEqual(response.request.headers.first(name: "Approov-Token"), useStatus ? status : "", row)
+                        // After BAD_URL the request goes out as the app wrote it, with no token header.
+                        let token: String? = status == "BAD_URL" ? nil : (useStatus ? status : "")
+                        XCTAssertEqual(response.request.headers.first(name: "Approov-Token"), token, row)
                     }
                 }
                 for status in ["UNKNOWN_URL", "UNPROTECTED_URL"] {

@@ -729,11 +729,18 @@ public class ApproovService {
             return response
         }
         response.decision = .ShouldProceed
-        if isFailure {
-            log(.debug, "ApproovService: \(loggableURL(url)) proceeds after \(statusName(status)), ARC: \(approovResult.arc), reasons: \(approovResult.rejectionReasons)")
-        }
         if !isProtectedChannel {
             warnOfPlaceholdersLeft(in: request, isHTTPS: isHTTPS, status: status)
+        }
+        // A cleartext request, or one whose token fetch returned BAD_URL, goes out exactly as the app wrote it.
+        if !isHTTPS || status == .badURL {
+            if isFailure {
+                log(.debug, "ApproovService: \(loggableURL(url)) proceeds untouched after \(statusName(status)), ARC: \(approovResult.arc), reasons: \(approovResult.rejectionReasons)")
+            }
+            return response
+        }
+        if isFailure {
+            log(.debug, "ApproovService: \(loggableURL(url)) proceeds after \(statusName(status)), ARC: \(approovResult.arc), reasons: \(approovResult.rejectionReasons)")
         }
         if !shouldAddToken && !isProtectedChannel {
             return response

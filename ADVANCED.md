@@ -65,10 +65,11 @@ In the table below, "an Approov protected host" means one of the API domains you
 | `UNKNOWN_URL` (host not protected by Approov) | proceeds untouched | same |
 | `NO_APPROOV_SERVICE`, Approov protected host | proceeds with an empty token header (or the status), but no secure strings | same |
 | `NO_NETWORK`, `POOR_NETWORK`, `MITM_DETECTED`, Approov protected host | fails with `ApproovError.networkingError`, which the user can retry. With `setUseApproovStatusIfNoToken(shouldUse: true)` it proceeds with the status in the token header instead | proceeds with an empty token header (or the status), but no secure strings |
-| any other status (`REJECTED`, `INTERNAL_ERROR`, `BAD_URL`, ...), Approov protected host | fails with `ApproovError.permanentError` | proceeds with an empty token header (or the status), but no secure strings |
+| any other status (`REJECTED`, `INTERNAL_ERROR`, ...), Approov protected host | fails with `ApproovError.permanentError` | proceeds with an empty token header (or the status), but no secure strings |
+| `BAD_URL` (a URL that is not https), Approov protected host | fails with `ApproovError.permanentError` | proceeds as your app wrote it, with no Approov headers, secure strings or signatures |
 | any failure status, host not protected by Approov | proceeds untouched, and no standard mutator fails it | same |
 
-"The status" in this table means the status name in the token header, after any prefix. A request that goes ahead after a failed token fetch also carries the trace header when the SDK gives a trace ID. The package signs it too, if you installed [message signing](#message-signing). If the SDK gives no pins map, no host counts as an Approov protected host.
+"The status" in this table means the status name in the token header, after any prefix. A request that goes ahead after a failed token fetch, other than `BAD_URL`, also carries the trace header when the SDK gives a trace ID. The package signs it too, if you installed [message signing](#message-signing). A cleartext request never carries a token header, a trace header or a signature. If the SDK gives no pins map, no host counts as an Approov protected host.
 
 `NO_APPROOV_SERVICE` means the app could not reach the Approov service or its failover.
 
@@ -135,7 +136,7 @@ ApproovService.setServiceMutator(signer)
 
 `putHostFactory(hostName:factory:)` sets a factory for one host. The package matches the host without regard to case or a trailing dot.
 
-A request to a secrets-only API that the SDK reports as `UNPROTECTED_URL` carries no token header, and the package does not sign it. A request to an Approov protected host can go ahead after a failed token fetch. It then still carries the token header, empty or with the status. So the signer signs it too, over that value. A token header that your app set itself is not signed.
+A request to a secrets-only API that the SDK reports as `UNPROTECTED_URL` carries no token header, and the package does not sign it. A request to an Approov protected host can go ahead after a failed token fetch. It then still carries the token header, empty or with the status. So the signer signs it too, over that value. A request after `BAD_URL` carries no token header, and the package does not sign it. A token header that your app set itself is not signed.
 
 Your backend receives `Signature` and `Signature-Input` headers whose members include `install`, `account` or both. When the package cannot produce a signature, the request goes ahead with the other signature or unsigned. The package logs a missing install or account signature as a warning once per process, such as `ApproovService: install message signature unavailable, signed without it`. It logs a request sent unsigned as an error once per process, such as `ApproovService: no message signature could be produced, proceeding unsigned: ...`. It logs later occurrences at `.debug`.
 

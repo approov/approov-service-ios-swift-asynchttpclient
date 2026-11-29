@@ -12,6 +12,7 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 - The package leaves a value that is not a secure string key (`UNKNOWN_KEY`) as your app wrote it, as in 3.5.3. Other failed secure string fetches still write the status name in place of the placeholder. See [secure strings](ADVANCED.md#secure-strings).
 - The error for a failed token fetch, and the log lines, show the URL without user info, query, fragment or a default port.
 - The debug lines for a header or query parameter substitution show the rejection reasons when the SDK gives them.
+- A cleartext request, or a request whose token fetch returns `BAD_URL`, goes out as your app wrote it when your mutator lets it proceed. It has no token header, trace header or signature. `CLOSE_FAILURE` still fails it.
 
 ### Added
 - `ApproovDefaultMessageSigning.combined()` and `combined(decisions:)` give a signer that adds both the install and the account signature and makes the decisions you pass, for example `ApproovDefaultMessageSigning.combined(decisions: .ALWAYS_PROCEED)`. See [message signing](ADVANCED.md#sign-with-other-decisions).
