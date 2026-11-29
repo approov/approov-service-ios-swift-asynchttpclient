@@ -19,9 +19,10 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         MiniSDKAttesterProxyController.reset()
+        MiniSDKAttesterProxyController.resetSdkForTesting()
         ApproovService.resetForTesting()
         ApproovService.setLoggingLevel(.off)
-        try initializeService(comment: "reinit-asynchttpclient-tests")
+        try initializeService(comment: nil)
     }
 
     override func tearDown() {
@@ -48,12 +49,13 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
 
     func testInitializeWithEmptyConfigForwardsPlainRequests() throws {
         MiniSDKAttesterProxyController.reset()
+        MiniSDKAttesterProxyController.resetSdkForTesting()
         let targetHost = try XCTUnwrap(URL(string: targetURLString)?.host)
         let domainsJSON = "\"protectedDomains\": [\"\(targetHost)\"]"
         MiniSDKAttesterProxyController.loadScenarioJSON(scenarioJSON(caseName: uniqueCaseName(prefix: "target-host"), body: domainsJSON))
         ApproovService.resetForTesting()
         ApproovService.setLoggingLevel(.off)
-        try ApproovService.initialize(config: "", comment: "reinit-empty-config")
+        try ApproovService.initialize(config: "", comment: nil)
 
         XCTAssertTrue(ApproovService.isInitialized())
 
@@ -67,12 +69,13 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
 
     func testInitializeWithEmptyConfigCanLaterEnableApproov() throws {
         MiniSDKAttesterProxyController.reset()
+        MiniSDKAttesterProxyController.resetSdkForTesting()
         let targetHost = try XCTUnwrap(URL(string: targetURLString)?.host)
         let domainsJSON = "\"protectedDomains\": [\"\(targetHost)\"]"
         MiniSDKAttesterProxyController.loadScenarioJSON(scenarioJSON(caseName: uniqueCaseName(prefix: "target-host"), body: domainsJSON))
         ApproovService.resetForTesting()
         ApproovService.setLoggingLevel(.off)
-        try ApproovService.initialize(config: "", comment: "reinit-empty-config")
+        try ApproovService.initialize(config: "", comment: nil)
 
         XCTAssertTrue(ApproovService.isInitialized())
         XCTAssertFalse(ApproovService.isApproovEnabled())
@@ -134,7 +137,7 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
         XCTAssertEqual(ApproovService.getLastARC(), "RESETARC", "control: an ARC is recorded")
         ApproovService.setLoggingLevel(.warning)
 
-        try ApproovService.initialize(config: validInitialConfig, comment: "reinit-reset-check")
+        try ApproovService.initialize(config: validInitialConfig, comment: nil)
 
         XCTAssertEqual(ApproovService.getTokenHeader(), "Approov-Token")
         XCTAssertEqual(ApproovService.getTokenPrefix(), "")
@@ -246,8 +249,7 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
                   "query-key": "query-secret"
                 }
                 """
-            ),
-            comment: "reinit-substitutions"
+            )
         )
 
         ApproovService.bindHeader = "Authorization"
@@ -415,8 +417,7 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
                   "query-key": "query-secret"
                 }
                 """
-            ),
-            comment: "reinit-sign-request"
+            )
         )
 
         ApproovService.bindHeader = "Authorization"
@@ -1259,7 +1260,7 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
         let second = try XCTUnwrap(URL(string: unprotectedURLString)?.host)
         try reinitializeService(scenarioJSON: scenarioJSON(caseName: uniqueCaseName(prefix: "two-protected"), body: """
             "protectedDomains": ["\(first)", "\(second)"], "noApproovTokenDomains": []
-            """), comment: "reinit-two-protected")
+            """))
         ApproovService.setServiceMutator(signer())
         let location = "https://\(second)/second"
         let reply = try XCTUnwrap(fetchNetworkReply(for: HTTPClient.Request(url: redirectURL(to: location, status: 302),
@@ -1538,7 +1539,7 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
         XCTAssertTrue(bothInput.contains("alg=\"ecdsa-p256-sha256\"") && bothInput.contains("alg=\"hmac-sha256\""), bothInput)
 
         ApproovService.setServiceMutator(signer())
-        try ApproovService.initialize(config: validInitialConfig, comment: "reinit-signing-off")
+        try ApproovService.initialize(config: validInitialConfig, comment: nil)
         let afterInit = ApproovService.updateRequestWithApproov(request: ApproovRequest(
             url: try XCTUnwrap(URL(string: targetURLString)), method: "GET", headers: HTTPHeaders()))
         XCTAssertNil(afterInit.request.headers.first(name: "Signature"), "initialize turns signing off")
@@ -1932,8 +1933,7 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
                 body: """
                 "customJWTEnabled": false
                 """
-            ),
-            comment: "reinit-custom-jwt-disabled"
+            )
         )
 
         XCTAssertThrowsError(try ApproovService.fetchCustomJWT(payload: "{\"role\":\"tester\"}")) { error in
@@ -1967,7 +1967,7 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
         XCTAssertTrue(ApproovService.isApproovEnabled()) // Remains enabled
     }
 
-    func testRepeatedReinitAndOptionsCommentBehavior() throws {
+    func testTheCommentIsPassedToTheSDKUnchanged() throws {
         try reinitializeServiceWithTargetHost()
 
         // The SDK refuses a different comment, and the layer returns that error unchanged.
@@ -1977,8 +1977,9 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
             }
         }
 
-        // A "reinit" comment is accepted again.
-        XCTAssertNoThrow(try ApproovService.initialize(config: validInitialConfig, comment: "reinit-options"))
+        // After a reset of the fake SDK, the SDK accepts a comment on its first initialization.
+        MiniSDKAttesterProxyController.resetSdkForTesting()
+        XCTAssertNoThrow(try ApproovService.initialize(config: validInitialConfig, comment: "options:test"))
         XCTAssertTrue(ApproovService.isInitialized())
     }
 
@@ -1986,7 +1987,7 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
         try reinitializeServiceWithTargetHost()
         
         // Attempting initialize with a different non-empty config should throw and preserve state
-        XCTAssertThrowsError(try ApproovService.initialize(config: "different-config-string", comment: "reinit")) { error in
+        XCTAssertThrowsError(try ApproovService.initialize(config: "different-config-string", comment: nil)) { error in
             XCTAssertNotNil(error)
         }
         XCTAssertTrue(ApproovService.isInitialized())
@@ -2618,8 +2619,7 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
             scenarioJSON: scenarioJSON(
                 caseName: uniqueCaseName(prefix: "target-host"),
                 body: fullBody
-            ),
-            comment: "reinit-target-host"
+            )
         )
     }
 
@@ -2627,12 +2627,11 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
         try ApproovService.initialize(config: validInitialConfig, comment: comment)
     }
 
-    private func reinitializeService(scenarioJSON: String? = nil, comment: String) throws {
+    /// Resets the fake SDK and the layer as a new app process would, loads the scenario, then initializes. The SDK
+    /// reads an options comment only on its first initialization.
+    private func reinitializeService(scenarioJSON: String? = nil, comment: String? = nil) throws {
         MiniSDKAttesterProxyController.reset()
-        // The SDK reads options only on the first initialization of a process.
-        if comment.hasPrefix("options:") {
-            MiniSDKAttesterProxyController.resetSdkForTesting()
-        }
+        MiniSDKAttesterProxyController.resetSdkForTesting()
         if let scenarioJSON {
             MiniSDKAttesterProxyController.loadScenarioJSON(scenarioJSON)
         }
