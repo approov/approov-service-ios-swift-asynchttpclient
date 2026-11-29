@@ -833,6 +833,11 @@ public class ApproovService {
         }
     }
 
+    /// The rejection reasons for a log line, or an empty string if the SDK gives none.
+    private static func reasonsField(_ result: ApproovTokenFetchResult) -> String {
+        return result.rejectionReasons.isEmpty ? "" : ", reasons: \(result.rejectionReasons)"
+    }
+
     private static func substituteHeaders(_ request: inout ApproovRequest, mutator: ApproovServiceMutator,
                                           changes: ApproovRequestMutations) throws {
         var substituted: [String] = []
@@ -843,7 +848,7 @@ public class ApproovService {
             let key = String(value.dropFirst(prefix.count))
             let result = Approov.fetchSecureStringAndWait(key, nil)
             recordLastARC(result)
-            log(.debug, "ApproovService: header substitution: \(header), \(statusName(result.status)), ARC: \(result.arc)")
+            log(.debug, "ApproovService: header substitution: \(header), \(statusName(result.status)), ARC: \(result.arc)\(reasonsField(result))")
             let accepted = try ApproovRequestPathError.callHook("handleInterceptorHeaderSubstitutionResult") {
                 try mutator.handleInterceptorHeaderSubstitutionResult(result, header: header)
             }
@@ -928,7 +933,7 @@ public class ApproovService {
             }
             let result = Approov.fetchSecureStringAndWait(written.removingPercentEncoding ?? written, nil)
             recordLastARC(result)
-            log(.debug, "ApproovService: query parameter substitution: \(occurrence.name), \(statusName(result.status)), ARC: \(result.arc)")
+            log(.debug, "ApproovService: query parameter substitution: \(occurrence.name), \(statusName(result.status)), ARC: \(result.arc)\(reasonsField(result))")
             let accepted = try ApproovRequestPathError.callHook("handleInterceptorQueryParamSubstitutionResult") {
                 try mutator.handleInterceptorQueryParamSubstitutionResult(result, queryKey: occurrence.name)
             }
