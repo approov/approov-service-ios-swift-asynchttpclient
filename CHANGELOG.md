@@ -18,6 +18,7 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 ### Fixed
 - The signed target URI leaves out an explicit default port: `:443` for `https` and `:80` for `http`. So `https://api.example.com:443/v1` and `https://api.example.com/v1` give the same signature.
 - Requests in flight at the same time with different binding header values each have a token bound to their own value.
+- The package sends the method and body that your mutator's `handleInterceptorProcessedRequest` returns, on both `ApproovHTTPClient` APIs and in `signRequest`. Before, it sent the method and body of your app's request, so a signature over a changed method or body did not match the request.
 
 ## [3.5.4] - 2026-11-21
 

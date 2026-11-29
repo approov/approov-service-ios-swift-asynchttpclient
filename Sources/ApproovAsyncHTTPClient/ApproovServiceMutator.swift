@@ -50,6 +50,12 @@ public struct ApproovRequest {
         self.headers = headers
         self.bodyStorage = ApproovRequestBody(provider: bodyProvider)
     }
+
+    /// True while the body is the one that the transport read from the app's request. A set of `body`, or a request
+    /// made with the public init, makes it false. The transport then sends `body` in place of the app's body.
+    var hasAppBody: Bool {
+        bodyStorage.isFromProvider
+    }
 }
 
 /// Holds the body bytes of an `ApproovRequest`. It calls the provider at most once and keeps the result.
@@ -57,13 +63,17 @@ private final class ApproovRequestBody {
     private let lock = NSLock()
     private var provider: (() -> Data?)?
     private var data: Data?
+    // True if the bytes come from the provider, that is from the body of the app's request.
+    let isFromProvider: Bool
 
     init(value: Data?) {
         self.data = value
+        self.isFromProvider = false
     }
 
     init(provider: @escaping () -> Data?) {
         self.provider = provider
+        self.isFromProvider = true
     }
 
     func value() -> Data? {

@@ -506,20 +506,33 @@ public class ApproovService {
         }
         switch response.decision {
         case .ShouldProceed, .ShouldIgnore:
-            return try HTTPClient.Request(
-                url: response.request.url,
-                method: request.method,
-                headers: response.request.headers,
-                body: request.body,
-                tlsConfiguration: request.tlsConfiguration
-            )
+            return try requestToSend(response.request, from: request)
         case .ShouldRetry:
             throw ApproovError.networkingError(message: "Token fetch for \(request.url.host ?? ""): \(response.sdkMessage)")
         case .ShouldFail:
             throw ApproovError.permanentError(message: "Token fetch for \(request.url.host ?? ""): \(response.sdkMessage)")
         }
     }
-    
+
+    /**
+     * Makes the request to send from the request that the mutator returned. It has the URL, method, headers and body
+     * of that request, so a change that a hook makes is sent, and the signature matches the request on the wire. If
+     * the mutator did not set a body, the request has the body of the app's request.
+     *
+     * @param processed is the request that the mutator returned
+     * @param request is the app's request
+     * @return the request to send
+     */
+    static func requestToSend(_ processed: ApproovRequest, from request: HTTPClient.Request) throws -> HTTPClient.Request {
+        return try HTTPClient.Request(
+            url: processed.url,
+            method: HTTPMethod(rawValue: processed.method),
+            headers: processed.headers,
+            body: processed.hasAppBody ? request.body : processed.body.map { .bytes($0) },
+            tlsConfiguration: request.tlsConfiguration
+        )
+    }
+
     /// Event loop for body writes that arrive from another thread or after `extractBodyData` returned.
     /// NIO permits `EmbeddedEventLoop` only on the thread that created it, so such a write gets its
     /// future from this loop. The group has one thread, created on first use.

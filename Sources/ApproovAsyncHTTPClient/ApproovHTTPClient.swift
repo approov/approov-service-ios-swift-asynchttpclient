@@ -503,13 +503,7 @@ public class ApproovHTTPClient {
         
         switch response.decision {
         case .ShouldProceed, .ShouldIgnore:
-            return try HTTPClient.Request(
-                url: response.request.url,
-                method: request.method,
-                headers: response.request.headers,
-                body: request.body,
-                tlsConfiguration: request.tlsConfiguration
-            )
+            return try ApproovService.requestToSend(response.request, from: request)
         case .ShouldRetry:
             throw ApproovError.networkingError(message: "Token fetch for \(request.url.host ?? ""): \(response.sdkMessage)")
         case .ShouldFail:
@@ -610,10 +604,16 @@ extension ApproovHTTPClient {
         
         switch response.decision {
         case .ShouldProceed, .ShouldIgnore:
+            // The method, headers and body that the mutator returned, so that a change a hook makes is sent. If the
+            // mutator did not set a body, the request has the body of the app's request.
             var newRequest = HTTPClientRequest(url: response.request.url.absoluteString)
-            newRequest.method = request.method
+            newRequest.method = HTTPMethod(rawValue: response.request.method)
             newRequest.headers = response.request.headers
-            newRequest.body = request.body
+            if response.request.hasAppBody {
+                newRequest.body = request.body
+            } else {
+                newRequest.body = response.request.body.map { .bytes(ByteBuffer(bytes: $0)) }
+            }
             return newRequest
         case .ShouldRetry:
             throw ApproovError.networkingError(message: "Token fetch for \(url.host ?? ""): \(response.sdkMessage)")
