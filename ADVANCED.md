@@ -345,7 +345,8 @@ WebSockets are not supported. The package sends a request with `Upgrade: websock
 
 `ApproovHTTPClient` follows redirects itself, with the `redirectConfiguration` of your client configuration. It uses the redirect rules of AsyncHTTPClient, such as the limit, cycle detection, and the change to `GET` after a 303. It protects each hop as a new request for its target:
 
-* Each hop starts from your app's request, not from the protected request of the previous hop. So no token, trace header, signature or secret that the package added reaches another host.
+* Each hop starts from the headers of your app's request, not from the protected request of the previous hop. So no token, trace header, signature or secret that the package added reaches another host.
+* Each hop starts from the method and body that the package sent on the previous hop, after your `handleInterceptorProcessedRequest`.
 * The package fetches a token for the target URL of each hop. A redirect from any host into one of your API domains carries a token for that domain.
 * On a redirect to another origin, AsyncHTTPClient rules remove the `Origin`, `Cookie`, `Authorization` and `Proxy-Authorization` headers.
 * The package uses the target URL as the server sent it, and it does not look up its query values as secure strings.

@@ -550,7 +550,7 @@ extension ApproovHTTPClient {
             }
             try followed.redirect(to: target.absoluteString)
             tracker = followed
-            let next = hop.following(status: response.status, to: target, wireURL: wireURL)
+            let next = hop.following(status: response.status, to: target, sent: wireRequest, wireURL: wireURL)
             // As in AsyncHTTPClient, a body that can be sent only once ends the chain with the redirect response.
             guard ApproovRedirects.canBeSentAgain(next.request.body) else {
                 return response
@@ -802,7 +802,7 @@ extension ApproovHTTPClient {
                         self.promise.succeed(response)
                     case .failure(let redirect as ApproovRedirectSignal):
                         DispatchQueue.global(qos: .userInitiated).async {
-                            self.follow(redirect, from: hop, wireURL: wireRequest.url, tracker: tracker, mutator: mutator)
+                            self.follow(redirect, from: hop, sent: wireRequest, tracker: tracker, mutator: mutator)
                         }
                     case .failure(let error):
                         self.promise.fail(ApproovPinningVerifier.mapPinningFailure(error, host: wireRequest.url.host, since: start))
@@ -814,7 +814,7 @@ extension ApproovHTTPClient {
         }
 
         // Starts the next hop of a redirect, inside the app's redirect limits.
-        private func follow(_ redirect: ApproovRedirectSignal, from hop: ApproovRequestHop, wireURL: URL,
+        private func follow(_ redirect: ApproovRedirectSignal, from hop: ApproovRequestHop, sent: HTTPClient.Request,
                             tracker: ApproovRedirectTracker?, mutator: ApproovServiceMutator) {
             // The forwarder reports a redirect only when the app follows redirects, so the tracker is set.
             guard var tracker else {
@@ -823,7 +823,7 @@ extension ApproovHTTPClient {
             }
             do {
                 try tracker.redirect(to: redirect.target.absoluteString)
-                let next = try hop.following(status: redirect.status, to: redirect.target, wireURL: wireURL)
+                let next = try hop.following(status: redirect.status, to: redirect.target, sent: sent)
                 self.runHop(next, tracker: tracker, mutator: mutator)
             } catch {
                 self.promise.fail(error)

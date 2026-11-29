@@ -1143,16 +1143,18 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
                                          body: .string("payload"), tlsConfiguration: tls)
         let hop = ApproovRequestHop(request: app, substituteQuery: true)
         let wire = try XCTUnwrap(URL(string: "https://h.example/p?k=query-secret"))
+        let sent = try HTTPClient.Request(url: wire, method: .POST, headers: HTTPHeaders([("Api-Key", "Bearer header-secret")]),
+                                          body: .string("payload"))
 
         // The server redirects to the URL that was sent: the app's URL, with its placeholders, is protected again.
-        let same = try hop.following(status: .temporaryRedirect, to: wire, wireURL: wire)
+        let same = try hop.following(status: .temporaryRedirect, to: wire, sent: sent)
         XCTAssertEqual(same.request.url.absoluteString, "https://h.example/p?k=query-key")
         XCTAssertTrue(same.substituteQuery)
         XCTAssertNotNil(same.request.body)
 
         // Any other target is used exactly as the server sent it, and its query is never looked up.
         let echoed = try XCTUnwrap(URL(string: "https://o.example/q?k=query-secret"))
-        let other = try hop.following(status: .seeOther, to: echoed, wireURL: wire)
+        let other = try hop.following(status: .seeOther, to: echoed, sent: sent)
         XCTAssertEqual(other.request.url, echoed)
         XCTAssertFalse(other.substituteQuery)
         XCTAssertEqual(other.request.method, .GET)
@@ -1165,9 +1167,11 @@ final class ApproovServiceMiniSDKTests: XCTestCase {
         asyncApp.method = .POST
         asyncApp.headers = HTTPHeaders([("Api-Key", "Bearer header-key")])
         let asyncHop = ApproovClientRequestHop(request: asyncApp, substituteQuery: true)
-        XCTAssertEqual(asyncHop.following(status: .temporaryRedirect, to: wire, wireURL: wire).request.url,
+        var asyncSent = HTTPClientRequest(url: wire.absoluteString)
+        asyncSent.method = .POST
+        XCTAssertEqual(asyncHop.following(status: .temporaryRedirect, to: wire, sent: asyncSent, wireURL: wire).request.url,
                        "https://h.example/p?k=query-key")
-        let asyncOther = asyncHop.following(status: .seeOther, to: echoed, wireURL: wire)
+        let asyncOther = asyncHop.following(status: .seeOther, to: echoed, sent: asyncSent, wireURL: wire)
         XCTAssertEqual(asyncOther.request.url, echoed.absoluteString)
         XCTAssertFalse(asyncOther.substituteQuery)
         XCTAssertEqual(asyncOther.request.method, .GET)

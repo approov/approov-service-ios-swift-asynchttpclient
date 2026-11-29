@@ -162,13 +162,15 @@ struct ApproovRequestHop {
     var request: HTTPClient.Request
     var substituteQuery: Bool
 
-    func following(status: HTTPResponseStatus, to target: URL, wireURL: URL) throws -> ApproovRequestHop {
-        let next = ApproovRedirects.transform(method: request.method, headers: request.headers, from: wireURL,
+    /// The next hop after the request `sent` on this hop. Its method and body come from `sent`, because the
+    /// decisions hook can change them.
+    func following(status: HTTPResponseStatus, to target: URL, sent: HTTPClient.Request) throws -> ApproovRequestHop {
+        let next = ApproovRedirects.transform(method: sent.method, headers: request.headers, from: sent.url,
                                               to: target, status: status)
-        let url = ApproovRedirects.nextURL(target: target, wireURL: wireURL, appURL: request.url, appQuery: substituteQuery)
+        let url = ApproovRedirects.nextURL(target: target, wireURL: sent.url, appURL: request.url, appQuery: substituteQuery)
         // AsyncHTTPClient drops the request's TLS configuration on a redirect. The wrapper keeps it.
         let nextRequest = try HTTPClient.Request(url: url.url, method: next.method, headers: next.headers,
-                                                 body: next.keepsBody ? request.body : nil,
+                                                 body: next.keepsBody ? sent.body : nil,
                                                  tlsConfiguration: request.tlsConfiguration)
         return ApproovRequestHop(request: nextRequest, substituteQuery: url.appQuery)
     }
@@ -179,15 +181,17 @@ struct ApproovClientRequestHop {
     var request: HTTPClientRequest
     var substituteQuery: Bool
 
-    func following(status: HTTPResponseStatus, to target: URL, wireURL: URL) -> ApproovClientRequestHop {
-        let next = ApproovRedirects.transform(method: request.method, headers: request.headers, from: wireURL,
+    /// The next hop after the request `sent` to `wireURL` on this hop. Its method and body come from `sent`,
+    /// because the decisions hook can change them.
+    func following(status: HTTPResponseStatus, to target: URL, sent: HTTPClientRequest, wireURL: URL) -> ApproovClientRequestHop {
+        let next = ApproovRedirects.transform(method: sent.method, headers: request.headers, from: wireURL,
                                               to: target, status: status)
         let appURL = URL(string: request.url) ?? wireURL
         let url = ApproovRedirects.nextURL(target: target, wireURL: wireURL, appURL: appURL, appQuery: substituteQuery)
         var nextRequest = HTTPClientRequest(url: url.url.absoluteString)
         nextRequest.method = next.method
         nextRequest.headers = next.headers
-        nextRequest.body = next.keepsBody ? request.body : nil
+        nextRequest.body = next.keepsBody ? sent.body : nil
         return ApproovClientRequestHop(request: nextRequest, substituteQuery: url.appQuery)
     }
 }
