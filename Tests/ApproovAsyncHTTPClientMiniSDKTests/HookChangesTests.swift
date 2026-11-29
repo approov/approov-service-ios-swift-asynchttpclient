@@ -113,7 +113,7 @@ final class HookChangesTests: XCTestCase {
     // The next hop of a redirect takes its method and body from the request that was sent, which the hook changed:
     // a 302 after PUT stays PUT with its body, and a 307 sends the hook's body again.
     func testRedirectHopTakesTheMethodAndBodyThatWereSent() throws {
-        useFirstHopChanger()
+        try useFirstHopChanger()
         let client = ApproovHTTPClient(eventLoopGroupProvider: .createNew)
         defer { try? client.syncShutdown() }
         for status in [302, 307] {
@@ -128,7 +128,7 @@ final class HookChangesTests: XCTestCase {
     }
 
     func testRedirectHopTakesTheMethodAndBodyThatWereSentOnTheAsyncClient() async throws {
-        useFirstHopChanger()
+        try useFirstHopChanger()
         let client = ApproovHTTPClient(eventLoopGroupProvider: .createNew)
         defer { try? client.syncShutdown() }
         for status in [302, 307] {
@@ -153,8 +153,8 @@ final class HookChangesTests: XCTestCase {
         return "https://\(host)/redirect-to?url=\(encoded)&status=\(status)"
     }
 
-    private func useFirstHopChanger() {
-        let factory = ApproovDefaultMessageSigning.generateDefaultSignatureParametersFactory()
+    private func useFirstHopChanger() throws {
+        let factory = try ApproovDefaultMessageSigning.generateDefaultSignatureParametersFactory()
             .setBodyDigestConfig(ApproovDefaultMessageSigning.DIGEST_SHA256, required: true)
         ApproovService.setServiceMutator(ApproovDefaultMessageSigning
             .combined(decisions: FirstHopChanger(body: Data(changedBody.utf8)))
