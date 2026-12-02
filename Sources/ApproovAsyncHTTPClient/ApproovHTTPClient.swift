@@ -503,13 +503,7 @@ public class ApproovHTTPClient {
         
         switch response.decision {
         case .ShouldProceed, .ShouldIgnore:
-            return try HTTPClient.Request(
-                url: response.request.url,
-                method: request.method,
-                headers: response.request.headers,
-                body: request.body,
-                tlsConfiguration: request.tlsConfiguration
-            )
+            return try ApproovService.requestToSend(response.request, from: request)
         case .ShouldRetry:
             throw ApproovError.networkingError(message: "Token fetch for \(request.url.host ?? ""): \(response.sdkMessage)")
         case .ShouldFail:
@@ -556,7 +550,7 @@ extension ApproovHTTPClient {
             }
             try followed.redirect(to: target.absoluteString)
             tracker = followed
-            let next = hop.following(status: response.status, to: target, wireURL: wireURL)
+            let next = hop.following(status: response.status, to: target, sent: wireRequest, wireURL: wireURL)
             // As in AsyncHTTPClient, a body that can be sent only once ends the chain with the redirect response.
             guard ApproovRedirects.canBeSentAgain(next.request.body) else {
                 return response
@@ -610,10 +604,16 @@ extension ApproovHTTPClient {
         
         switch response.decision {
         case .ShouldProceed, .ShouldIgnore:
+            // The method, headers and body that the mutator returned, so that a change a hook makes is sent. If the
+            // mutator did not set a body, the request has the body of the app's request.
             var newRequest = HTTPClientRequest(url: response.request.url.absoluteString)
-            newRequest.method = request.method
+            newRequest.method = HTTPMethod(rawValue: response.request.method)
             newRequest.headers = response.request.headers
-            newRequest.body = request.body
+            if response.request.hasAppBody {
+                newRequest.body = request.body
+            } else {
+                newRequest.body = response.request.body.map { .bytes(ByteBuffer(bytes: $0)) }
+            }
             return newRequest
         case .ShouldRetry:
             throw ApproovError.networkingError(message: "Token fetch for \(url.host ?? ""): \(response.sdkMessage)")
@@ -802,7 +802,7 @@ extension ApproovHTTPClient {
                         self.promise.succeed(response)
                     case .failure(let redirect as ApproovRedirectSignal):
                         DispatchQueue.global(qos: .userInitiated).async {
-                            self.follow(redirect, from: hop, wireURL: wireRequest.url, tracker: tracker, mutator: mutator)
+                            self.follow(redirect, from: hop, sent: wireRequest, tracker: tracker, mutator: mutator)
                         }
                     case .failure(let error):
                         self.promise.fail(ApproovPinningVerifier.mapPinningFailure(error, host: wireRequest.url.host, since: start))
@@ -814,7 +814,7 @@ extension ApproovHTTPClient {
         }
 
         // Starts the next hop of a redirect, inside the app's redirect limits.
-        private func follow(_ redirect: ApproovRedirectSignal, from hop: ApproovRequestHop, wireURL: URL,
+        private func follow(_ redirect: ApproovRedirectSignal, from hop: ApproovRequestHop, sent: HTTPClient.Request,
                             tracker: ApproovRedirectTracker?, mutator: ApproovServiceMutator) {
             // The forwarder reports a redirect only when the app follows redirects, so the tracker is set.
             guard var tracker else {
@@ -823,7 +823,7 @@ extension ApproovHTTPClient {
             }
             do {
                 try tracker.redirect(to: redirect.target.absoluteString)
-                let next = try hop.following(status: redirect.status, to: redirect.target, wireURL: wireURL)
+                let next = try hop.following(status: redirect.status, to: redirect.target, sent: sent)
                 self.runHop(next, tracker: tracker, mutator: mutator)
             } catch {
                 self.promise.fail(error)
