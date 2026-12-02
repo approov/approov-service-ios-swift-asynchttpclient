@@ -318,7 +318,7 @@ Connection checks still apply to excluded requests on domains added to Approov. 
 
 An `ApproovHTTPClient` checks the TLS connection to each domain you added to Approov. It matches the domain without regard to case or a trailing dot. It checks against the certificate public keys configured for the domain. For a domain with none defined, it falls back to the Managed Trust Roots. With neither, the connection relies on OS trust, and the package logs one warning per host.
 
-It is on by default for every domain you added to Approov. The OS first evaluates the certificate chain. The package then takes each certificate in the path that the OS built, trust anchor included. It compares the public key of each one with the keys for the domain. A certificate that the server sends outside that path cannot match. A request whose connection fails either check fails with `URLError(.serverCertificateUntrusted)`, at the connect timeout. If the SDK gives no pins, the package refuses the connection.
+It is on by default for every domain you added to Approov. The OS first evaluates the certificate chain. The package then takes each certificate in the path that the OS built, trust anchor included. It compares the public key of each one with the keys for the domain. A certificate that the server sends outside that path cannot match. A request whose connection fails either check fails with `URLError(.serverCertificateUntrusted)`. With `execute(request:)` it fails at the connect timeout. With the `async` API it fails at the request deadline, because AsyncHTTPClient tries the connection again until then. If the SDK gives no pins, the package refuses the connection.
 
 A host that you did not add to Approov connects on OS trust. A connection to an IP address also connects on OS trust, unless an IP address in your Approov configuration has keys. In that case the package refuses it, because it cannot tell which host it is. In [bypass mode](#bypass-initialization), every connection relies on OS trust. `signRequest(_:)` and `updateRequestWithApproov(request:)` do not check the connection.
 
@@ -357,6 +357,10 @@ WebSockets are not supported. The package sends a request with `Upgrade: websock
 Your response delegate does not see the redirect responses, as with AsyncHTTPClient. With the `async` API, a body that AsyncHTTPClient can send only once ends the chain, and your app receives the redirect response. A `cancel()` on the task stops the next hop.
 
 If you give the client `.disallow`, it does not follow redirects, and your app receives the redirect response.
+
+## Held requests
+
+The package adds the token and the signature when it processes a request, before AsyncHTTPClient sends it. AsyncHTTPClient gives no point just before it writes a request, so the package cannot refresh them there. If your app holds a request for a long time before it is sent, for example in a queue, the request can go out with an expired token or signature. Send a request soon after you make it.
 
 ## Service mutators
 

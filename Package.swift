@@ -27,13 +27,13 @@ let packagePlatforms: [SupportedPlatform] = useMiniSDK
 
 var packageDependencies: [Package.Dependency] = [
     .package(url: "https://github.com/approov/async-http-client", from: "1.10.2"),
-    .package(url: "https://github.com/apple/swift-nio.git", from: "2.38.0"),
+    .package(url: "https://github.com/apple/swift-nio.git", from: "2.42.0"),
     .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.14.1"),
     .package(url: "https://github.com/apple/swift-nio-http2.git", from: "1.19.0"),
     .package(url: "https://github.com/apple/swift-nio-extras.git", from: "1.10.0"),
     .package(url: "https://github.com/apple/swift-nio-transport-services.git", from: "1.11.4"),
     .package(url: "https://github.com/apple/swift-log.git", from: "1.4.0"),
-    .package(url: "https://github.com/apple/swift-http-structured-headers.git", from: "1.0.0"),
+    .package(url: "https://github.com/apple/swift-http-structured-headers.git", from: "1.2.0"),
 ]
 
 if useMiniSDK {

@@ -4,12 +4,13 @@ All notable changes to this package will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
-## [3.7.0] - 2026-11-28
+## [3.7.0] - 2026-12-02
 
 ### Changed
 - Uses Approov iOS SDK 3.7.0. The minimum iOS version stays 13.0.
+- Needs SwiftNIO 2.42.0 or later and swift-http-structured-headers 1.2.0 or later. The package does not build with earlier versions.
 - The package logs a missing install or account signature as a warning once per process. It logs a request sent unsigned as an error once per process. It logs later occurrences at debug level.
-- The package leaves a value that is not a secure string key (`UNKNOWN_KEY`) as your app wrote it, as in 3.5.3. Other failed secure string fetches still write the status name in place of the placeholder. See [secure strings](ADVANCED.md#secure-strings).
+- The package leaves a value that is not a secure string key (`UNKNOWN_KEY`) as your app wrote it, as 3.5.3 did for query parameters. Other failed secure string fetches still write the status name in place of the placeholder. See [secure strings](ADVANCED.md#secure-strings).
 - The error for a failed token fetch, and the log lines, show the URL without user info, query, fragment or a default port.
 - The debug lines for a header or query parameter substitution show the rejection reasons when the SDK gives them.
 - A cleartext request, or a request whose token fetch returns `BAD_URL`, goes out as your app wrote it when your mutator lets it proceed. It has no token header, trace header or signature. `CLOSE_FAILURE` still fails it.
